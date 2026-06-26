@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TDengine Web Editor</title>
+    
+    <!-- CodeMirror CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
+    
+    <style>
+        :root {
+            --bg-primary: #282a36;
+            --bg-secondary: #44475a;
+            --bg-tertiary: #6272a4;
+            --text-primary: #f8f8f2;
+            --text-secondary: #bfbfbf;
+            --accent-blue: #8be9fd;
+            --accent-green: #50fa7b;
+            --accent-yellow: #f1fa8c;
+            --accent-purple: #bd93f9;
+            --accent-red: #ff5555;
+            --border-color: #6272a4;
+            --success-color: #50fa7b;
+            --error-color: #ff5555;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 20px;
+            background-color: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--accent-blue);
+        }
+
+        .connection-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .connection-selector select {
+            padding: 8px 12px;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background-color: var(--accent-blue);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        .btn-success {
+            background-color: var(--accent-green);
+            color: var(--bg-primary);
+        }
+
+        .btn-danger {
+            background-color: var(--accent-red);
+            color: var(--bg-primary);
+        }
+
+        .btn-secondary {
+            background-color: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        /* Main Content */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar - Database Navigator */
+        .sidebar {
+            width: 280px;
+            background-color: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: bold;
+            color: var(--accent-yellow);
+        }
+
+        .db-navigator {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .tree-node {
+            margin: 2px 0;
+        }
+
+        .tree-item {
+            display: flex;
+            align-items: center;
+            padding: 6px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+
+        .tree-item:hover {
+            background-color: var(--bg-tertiary);
+        }
+
+        .tree-icon {
+            margin-right: 8px;
+            width: 16px;
+            text-align: center;
+        }
+
+        .tree-label {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .db-node .tree-icon { color: var(--accent-yellow); }
+        .stable-node .tree-icon { color: var(--accent-blue); }
+        .table-node .tree-icon { color: var(--accent-purple); }
+
+        .tree-children {
+            margin-left: 20px;
+            display: none;
+        }
+
+        .tree-children.expanded {
+            display: block;
+        }
+
+        /* Editor Panel */
+        .editor-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .editor-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background-color: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .editor-container {
+            flex: 1;
+            position: relative;
+        }
+
+        .CodeMirror {
+            height: 100%;
+            font-size: 14px;
+            font-family: 'Fira Code', 'Consolas', monospace;
+        }
+
+        /* Results Panel */
+        .results-panel {
+            height: 40%;
+            background-color: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .results-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .results-tabs {
+            display: flex;
+            gap: 5px;
+        }
+
+        .result-tab {
+            padding: 6px 12px;
+            background-color: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        .result-tab.active {
+            background-color: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .results-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .results-content {
+            flex: 1;
+            overflow: auto;
+            padding: 15px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border: 1px solid var(--border-color);
+        }
+
+        .data-table th {
+            background-color: var(--bg-tertiary);
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+        }
+
+        .data-table tr:nth-child(even) {
+            background-color: rgba(98, 114, 164, 0.2);
+        }
+
+        .data-table tr:hover {
+            background-color: rgba(98, 114, 164, 0.4);
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 20px;
+            padding: 8px 15px;
+            background-color: var(--bg-primary);
+            border-top: 1px solid var(--border-color);
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background-color: var(--bg-secondary);
+            border-radius: 8px;
+            width: 500px;
+            max-width: 90%;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .modal-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--text-secondary);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 15px;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 15px 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1001;
+        }
+
+        .toast {
+            padding: 12px 20px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast-success {
+            background-color: var(--accent-green);
+            color: var(--bg-primary);
+        }
+
+        .toast-error {
+            background-color: var(--accent-red);
+            color: var(--bg-primary);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Empty State */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-secondary);
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 200px;
+            }
+
+            .form-row {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">⚡ TDengine Editor</div>
+                <div class="connection-selector">
+                    <label>Connection:</label>
+                    <select id="connectionSelect"></select>
+                    <button class="btn btn-primary" onclick="openConnectionModal()">Manage</button>
+                </div>
+            </div>
+            <div class="header-right">
+                <button class="btn btn-success" onclick="testConnection()">Test Connection</button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <div class="sidebar-header">📁 Database Navigator</div>
+                <div class="db-navigator" id="dbNavigator">
+                    <!-- Tree will be rendered here -->
+                </div>
+            </aside>
+
+            <!-- Editor Panel -->
+            <div class="editor-panel">
+                <div class="editor-toolbar">
+                    <button class="btn btn-primary" onclick="executeQuery()">▶ Execute (Ctrl+Enter)</button>
+                    <button class="btn btn-secondary" onclick="clearEditor()">Clear</button>
+                    <button class="btn btn-secondary" onclick="formatSQL()">Format</button>
+                </div>
+                <div class="editor-container">
+                    <textarea id="sqlEditor"></textarea>
+                </div>
+                <div class="results-panel">
+                    <div class="results-header">
+                        <div class="results-tabs">
+                            <button class="result-tab active" data-tab="table">Table</button>
+                            <button class="result-tab" data-tab="json">JSON</button>
+                        </div>
+                        <div class="results-actions">
+                            <button class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
+                            <button class="btn btn-secondary" onclick="exportJSON()">Export JSON</button>
+                        </div>
+                    </div>
+                    <div class="results-content" id="resultsContent">
+                        <div class="empty-state">
+                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 10h2v7H7zm4-3h2v10h-2zm4 6h2v4h-2z"/>
+                            </svg>
+                            <p>Execute a query to see results</p>
+                        </div>
+                    </div>
+                    <div class="status-bar">
+                        <span id="executionTime">⏱ Time: - ms</span>
+                        <span id="rowCount">📊 Rows: -</span>
+                        <span id="queryStatus">✓ Ready</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Connection Modal -->
+    <div class="modal-overlay" id="connectionModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Connection Manager</h3>
+                <button class="modal-close" onclick="closeConnectionModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Connection Name</label>
+                    <input type="text" id="connName" placeholder="My Connection">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Host</label>
+                        <input type="text" id="connHost" placeholder="localhost" value="localhost">
+                    </div>
+                    <div class="form-group">
+                        <label>Port</label>
+                        <input type="number" id="connPort" placeholder="6041" value="6041">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="connUser" placeholder="root" value="root">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="connPassword" placeholder="taosdata" value="taosdata">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" onclick="deleteConnection()">Delete</button>
+                <button class="btn btn-secondary" onclick="closeConnectionModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveConnection()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- CodeMirror JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/sql/sql.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/edit/matchbrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/edit/closebrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/hint/show-hint.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/hint/sql-hint.min.js"></script>
+
+    <script>
+        // ============================================
+        // Mock Data for TDengine
+        // ============================================
+        const mockData = {
+            databases: [
+                {
+                    name: 'log',
+                    tables: [
+                        {
+                            name: 'logs',
+                            type: 'stable',
+                            columns: [
+                                { name: 'ts', type: 'TIMESTAMP' },
+                                { name: 'level', type: 'VARCHAR(20)' },
+                                { name: 'message', type: 'VARCHAR(512)' },
+                                { name: 'service', type: 'VARCHAR(50)' }
+                            ],
+                            subtables: ['logs_app1', 'logs_app2', 'logs_web']
+                        },
+                        {
+                            name: 'metrics',
+                            type: 'stable',
+                            columns: [
+                                { name: 'ts', type: 'TIMESTAMP' },
+                                { name: 'cpu', type: 'FLOAT' },
+                                { name: 'memory', type: 'FLOAT' },
+                                { name: 'disk', type: 'FLOAT' }
+                            ],
+                            subtables: ['metrics_server1', 'metrics_server2']
+                        }
+                    ]
+                },
+                {
+                    name: 'iot',
+                    tables: [
+                        {
+                            name: 'sensors',
+                            type: 'stable',
+                            columns: [
+                                { name: 'ts', type: 'TIMESTAMP' },
+                                { name: 'temperature', type: 'FLOAT' },
+                                { name: 'humidity', type: 'FLOAT' },
+                                { name: 'pressure', type: 'FLOAT' }
+                            ],
+                            subtables: ['sensors_device001', 'sensors_device002', 'sensors_device003']
+                        },
+                        {
+                            name: 'devices',
+                            type: 'table',
+                            columns: [
+                                { name: 'ts', type: 'TIMESTAMP' },
+                                { name: 'device_id', type: 'VARCHAR(50)' },
+                                { name: 'status', type: 'INT' }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    name: 'stocks',
+                    tables: [
+                        {
+                            name: 'tickers',
+                            type: 'stable',
+                            columns: [
+                                { name: 'ts', type: 'TIMESTAMP' },
+                                { name: 'symbol', type: 'VARCHAR(20)' },
+                                { name: 'price', type: 'DOUBLE' },
+                                { name: 'volume', type: 'BIGINT' }
+                            ],
+                            subtables: ['tickers_stock_a', 'tickers_stock_b']
+                        }
+                    ]
+                }
+            ]
+        };
+
+        // ============================================
+        // Connection Management
+        // ============================================
+        let connections = [];
+        let currentConnection = null;
+        let editingConnectionIndex = -1;
+
+        function loadConnections() {
+            const stored = localStorage.getItem('tdengine_connections');
+            if (stored) {
+                connections = JSON.parse(stored);
+            } else {
+                // Default connection
+                connections = [{
+                    name: 'Local TDengine',
+                    host: 'localhost',
+                    port: 6041,
+                    user: 'root',
+                    password: 'taosdata'
+                }];
+            }
+            updateConnectionSelect();
+            if (connections.length > 0) {
+                currentConnection = connections[0];
+            }
+        }
+
+        function saveConnections() {
+            localStorage.setItem('tdengine_connections', JSON.stringify(connections));
+        }
+
+        function updateConnectionSelect() {
+            const select = document.getElementById('connectionSelect');
+            select.innerHTML = '';
+            connections.forEach((conn, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = conn.name;
+                if (currentConnection && conn.name === currentConnection.name) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+        }
+
+        function openConnectionModal(index = null) {
+            editingConnectionIndex = index;
+            const modal = document.getElementById('connectionModal');
+            
+            if (index !== null && connections[index]) {
+                const conn = connections[index];
+                document.getElementById('connName').value = conn.name;
+                document.getElementById('connHost').value = conn.host;
+                document.getElementById('connPort').value = conn.port;
+                document.getElementById('connUser').value = conn.user;
+                document.getElementById('connPassword').value = conn.password;
+            } else {
+                document.getElementById('connName').value = '';
+                document.getElementById('connHost').value = 'localhost';
+                document.getElementById('connPort').value = 6041;
+                document.getElementById('connUser').value = 'root';
+                document.getElementById('connPassword').value = 'taosdata';
+            }
+            
+            modal.classList.add('active');
+        }
+
+        function closeConnectionModal() {
+            document.getElementById('connectionModal').classList.remove('active');
+            editingConnectionIndex = null;
+        }
+
+        function saveConnection() {
+            const conn = {
+                name: document.getElementById('connName').value || 'New Connection',
+                host: document.getElementById('connHost').value,
+                port: parseInt(document.getElementById('connPort').value),
+                user: document.getElementById('connUser').value,
+                password: document.getElementById('connPassword').value
+            };
+
+            if (editingConnectionIndex !== null && editingConnectionIndex >= 0) {
+                connections[editingConnectionIndex] = conn;
+                showToast('Connection updated!', 'success');
+            } else {
+                connections.push(conn);
+                showToast('Connection created!', 'success');
+            }
+
+            saveConnections();
+            updateConnectionSelect();
+            closeConnectionModal();
+        }
+
+        function deleteConnection() {
+            if (editingConnectionIndex !== null && editingConnectionIndex >= 0) {
+                connections.splice(editingConnectionIndex, 1);
+                saveConnections();
+                updateConnectionSelect();
+                closeConnectionModal();
+                showToast('Connection deleted!', 'success');
+                
+                if (connections.length > 0) {
+                    currentConnection = connections[0];
+                } else {
+                    currentConnection = null;
+                }
+            }
+        }
+
+        document.getElementById('connectionSelect').addEventListener('change', (e) => {
+            const index = parseInt(e.target.value);
+            currentConnection = connections[index];
+        });
+
+        // ============================================
+        // CodeMirror Setup
+        // ============================================
+        let editor;
+
+        function initEditor() {
+            editor = CodeMirror.fromTextArea(document.getElementById('sqlEditor'), {
+                mode: 'text/x-sql',
+                theme: 'dracula',
+                lineNumbers: true,
+                matchBrackets: true,
+                autoCloseBrackets: true,
+                indentUnit: 2,
+                tabSize: 2,
+                lineWrapping: true,
+                extraKeys: {
+                    'Ctrl-Enter': executeQuery,
+                    'Cmd-Enter': executeQuery,
+                    'Ctrl-Space': 'autocomplete'
+                }
+            });
+
+            // Set default query
+            editor.setValue('-- Welcome to TDengine Web Editor!\n-- Try executing some queries:\n\nSELECT * FROM log.logs LIMIT 10;\n\n-- Or explore the database navigator on the left\n');
+        }
+
+        // Custom SQL Hint for TDengine
+        CodeMirror.registerHelper('hint', 'sql', function(editor, options) {
+            const cur = editor.getCursor();
+            const token = editor.getTokenAt(cur);
+            const start = token.start;
+            const end = cur.ch;
+            const word = token.string.slice(0, end - start).toLowerCase();
+
+            const hints = [];
+
+            // TDengine keywords
+            const tdengineKeywords = [
+                'INTERP', 'FILL', 'SESSION', 'STATE_WINDOW', 'SLIDING',
+                'PARTITION BY', 'ORDER BY', 'GROUP BY', 'HAVING',
+                'LIMIT', 'OFFSET', 'WHERE', 'AND', 'OR', 'NOT',
+                'SELECT', 'FROM', 'INSERT', 'INTO', 'VALUES',
+                'CREATE', 'DATABASE', 'TABLE', 'STABLE', 'DROP',
+                'ALTER', 'SHOW', 'DESCRIBE', 'USE', 'TAGS',
+                'TIMESTAMP', 'INT', 'BIGINT', 'FLOAT', 'DOUBLE',
+                'VARCHAR', 'NCHAR', 'BOOL', 'SMALLINT', 'TINYINT'
+            ];
+
+            // Add TDengine keywords
+            tdengineKeywords.forEach(kw => {
+                if (kw.toLowerCase().includes(word)) {
+                    hints.push(kw);
+                }
+            });
+
+            // Add database/table names from mock data
+            mockData.databases.forEach(db => {
+                if (db.name.toLowerCase().includes(word)) {
+                    hints.push(db.name);
+                }
+                db.tables.forEach(table => {
+                    const fullName = `${db.name}.${table.name}`;
+                    if (fullName.toLowerCase().includes(word)) {
+                        hints.push(fullName);
+                    }
+                    if (table.name.toLowerCase().includes(word)) {
+                        hints.push(table.name);
+                    }
+                    if (table.subtables) {
+                        table.subtables.forEach(sub => {
+                            if (sub.toLowerCase().includes(word)) {
+                                hints.push(sub);
+                            }
+                        });
+                    }
+                });
+            });
+
+            return {
+                list: hints,
+                from: CodeMirror.Pos(cur.line, start),
+                to: CodeMirror.Pos(cur.line, end)
+            };
+        });
+
+        // ============================================
+        // Database Navigator
+        // ============================================
+        function renderDbNavigator() {
+            const container = document.getElementById('dbNavigator');
+            container.innerHTML = '';
+
+            mockData.databases.forEach(db => {
+                const dbNode = createTreeNode(db.name, 'db', true);
+                const children = document.createElement('div');
+                children.className = 'tree-children';
+
+                db.tables.forEach(table => {
+                    const tableNode = createTreeNode(
+                        table.name, 
+                        table.type === 'stable' ? 'stable' : 'table',
+                        !!table.subtables
+                    );
+                    
+                    if (table.subtables) {
+                        const subChildren = document.createElement('div');
+                        subChildren.className = 'tree-children';
+                        
+                        table.subtables.forEach(sub => {
+                            const subNode = createTreeNode(sub, 'table', false);
+                            subNode.querySelector('.tree-item').onclick = () => insertIntoEditor(`${db.name}.${sub}`);
+                            subChildren.appendChild(subNode);
+                        });
+                        
+                        tableNode.appendChild(subChildren);
+                    }
+                    
+                    tableNode.querySelector('.tree-item').onclick = () => insertIntoEditor(`${db.name}.${table.name}`);
+                    children.appendChild(tableNode);
+                });
+
+                dbNode.appendChild(children);
+                container.appendChild(dbNode);
+            });
+        }
+
+        function createTreeNode(label, type, hasChildren) {
+            const node = document.createElement('div');
+            node.className = `tree-node ${type}-node`;
+
+            const iconMap = {
+                'db': '📁',
+                'stable': '📊',
+                'table': '📄'
+            };
+
+            node.innerHTML = `
+                <div class="tree-item">
+                    <span class="tree-icon">${hasChildren ? '▶' : '•'}</span>
+                    <span class="tree-icon">${iconMap[type]}</span>
+                    <span class="tree-label">${label}</span>
+                </div>
+            `;
+
+            if (hasChildren) {
+                node.querySelector('.tree-item').onclick = (e) => {
+                    e.stopPropagation();
+                    const children = node.querySelector('.tree-children');
+                    const icon = node.querySelector('.tree-icon:first-child');
+                    
+                    if (children) {
+                        children.classList.toggle('expanded');
+                        icon.textContent = children.classList.contains('expanded') ? '▼' : '▶';
+                    }
+                };
+            }
+
+            return node;
+        }
+
+        function insertIntoEditor(text) {
+            const cursor = editor.getCursor();
+            editor.replaceRange(text, cursor);
+            editor.focus();
+        }
+
+        // ============================================
+        // Query Execution (Mock)
+        // ============================================
+        let lastQueryResult = null;
+
+        function executeQuery() {
+            const query = editor.getValue();
+            if (!query.trim()) {
+                showToast('Please enter a SQL query', 'error');
+                return;
+            }
+
+            document.getElementById('queryStatus').textContent = '⏳ Executing...';
+            
+            // Simulate async query execution
+            setTimeout(() => {
+                const startTime = performance.now();
+                
+                try {
+                    const result = executeMockQuery(query);
+                    const endTime = performance.now();
+                    const executionTime = Math.round(endTime - startTime);
+                    
+                    lastQueryResult = result;
+                    renderResults(result);
+                    
+                    document.getElementById('executionTime').textContent = `⏱ Time: ${executionTime} ms`;
+                    document.getElementById('rowCount').textContent = `📊 Rows: ${result.data.length}`;
+                    document.getElementById('queryStatus').textContent = '✓ Success';
+                    
+                    showToast(`Query executed in ${executionTime}ms`, 'success');
+                } catch (error) {
+                    document.getElementById('queryStatus').textContent = '✗ Error';
+                    showToast(error.message, 'error');
+                }
+            }, 300 + Math.random() * 500);
+        }
+
+        function executeMockQuery(query) {
+            const normalizedQuery = query.toLowerCase().trim();
+            
+            // Parse simple SELECT queries
+            if (normalizedQuery.startsWith('select')) {
+                // Extract table name
+                const fromMatch = normalizedQuery.match(/from\s+([\w.]+)/);
+                const limitMatch = normalizedQuery.match(/limit\s+(\d+)/);
+                
+                let limit = limitMatch ? parseInt(limitMatch[1]) : 100;
+                
+                if (fromMatch) {
+                    const tableName = fromMatch[1];
+                    const [dbName, table] = tableName.split('.');
+                    
+                    // Find the table in mock data
+                    for (const db of mockData.databases) {
+                        if (!dbName || db.name === dbName) {
+                            for (const t of db.tables) {
+                                if (t.name === table || (dbName && db.name === dbName)) {
+                                    // Generate mock data based on table schema
+                                    return generateMockData(t, limit);
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                // Default mock data if table not found
+                return {
+                    columns: ['ts', 'value'],
+                    data: Array.from({ length: Math.min(limit, 10) }, (_, i) => ({
+                        ts: new Date(Date.now() - i * 60000).toISOString(),
+                        value: Math.random() * 100
+                    }))
+                };
+            }
+            
+            // Handle SHOW DATABASES
+            if (normalizedQuery.includes('show databases')) {
+                return {
+                    columns: ['name', 'created_time', 'ntables', 'vgroups'],
+                    data: mockData.databases.map(db => ({
+                        name: db.name,
+                        created_time: '2024-01-01 00:00:00.000',
+                        ntables: db.tables.length,
+                        vgroups: 2
+                    }))
+                };
+            }
+            
+            // Handle SHOW TABLES
+            if (normalizedQuery.includes('show tables') || normalizedQuery.includes('show stables')) {
+                const allTables = mockData.databases.flatMap(db => 
+                    db.tables.map(t => ({
+                        name: t.name,
+                        type: t.type,
+                        columns: t.columns.length
+                    }))
+                );
+                
+                return {
+                    columns: ['name', 'type', 'columns'],
+                    data: allTables
+                };
+            }
+            
+            throw new Error('Syntax error or unsupported query. Try: SELECT * FROM log.logs LIMIT 10');
+        }
+
+        function generateMockData(tableSchema, limit) {
+            const data = [];
+            const now = Date.now();
+            
+            for (let i = 0; i < Math.min(limit, 50); i++) {
+                const row = {};
+                tableSchema.columns.forEach(col => {
+                    if (col.name === 'ts') {
+                        row[col.name] = new Date(now - i * 60000).toISOString().replace('T', ' ').slice(0, -5);
+                    } else if (col.type.includes('INT') || col.type.includes('BIGINT')) {
+                        row[col.name] = Math.floor(Math.random() * 1000);
+                    } else if (col.type.includes('FLOAT') || col.type.includes('DOUBLE')) {
+                        row[col.name] = parseFloat((Math.random() * 100).toFixed(2));
+                    } else if (col.type.includes('VARCHAR') || col.type.includes('NCHAR')) {
+                        row[col.name] = `value_${i}`;
+                    } else if (col.type === 'BOOL') {
+                        row[col.name] = Math.random() > 0.5;
+                    } else {
+                        row[col.name] = null;
+                    }
+                });
+                data.push(row);
+            }
+            
+            return {
+                columns: tableSchema.columns.map(c => c.name),
+                data: data
+            };
+        }
+
+        // ============================================
+        // Results Rendering
+        // ============================================
+        function renderResults(result) {
+            const container = document.getElementById('resultsContent');
+            const activeTab = document.querySelector('.result-tab.active').dataset.tab;
+            
+            if (activeTab === 'table') {
+                renderTableResult(container, result);
+            } else {
+                renderJsonResult(container, result);
+            }
+        }
+
+        function renderTableResult(container, result) {
+            if (!result.data || result.data.length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>No results returned</p></div>';
+                return;
+            }
+
+            let html = '<table class="data-table"><thead><tr>';
+            result.columns.forEach(col => {
+                html += `<th>${col}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            result.data.forEach(row => {
+                html += '<tr>';
+                result.columns.forEach(col => {
+                    const value = row[col] !== null ? row[col] : 'NULL';
+                    html += `<td>${escapeHtml(String(value))}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function renderJsonResult(container, result) {
+            const jsonStr = JSON.stringify(result.data, null, 2);
+            container.innerHTML = `<pre style="background: var(--bg-primary); padding: 15px; border-radius: 4px; overflow: auto;">${escapeHtml(jsonStr)}</pre>`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Tab switching
+        document.querySelectorAll('.result-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.result-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                
+                if (lastQueryResult) {
+                    renderResults(lastQueryResult);
+                }
+            });
+        });
+
+        // ============================================
+        // Export Functions
+        // ============================================
+        function exportCSV() {
+            if (!lastQueryResult || lastQueryResult.data.length === 0) {
+                showToast('No data to export', 'error');
+                return;
+            }
+
+            const headers = lastQueryResult.columns.join(',');
+            const rows = lastQueryResult.data.map(row => 
+                lastQueryResult.columns.map(col => {
+                    const value = row[col];
+                    if (typeof value === 'string' && value.includes(',')) {
+                        return `"${value}"`;
+                    }
+                    return value;
+                }).join(',')
+            );
+
+            const csv = [headers, ...rows].join('\n');
+            downloadFile(csv, 'query_result.csv', 'text/csv');
+            showToast('CSV exported successfully!', 'success');
+        }
+
+        function exportJSON() {
+            if (!lastQueryResult || lastQueryResult.data.length === 0) {
+                showToast('No data to export', 'error');
+                return;
+            }
+
+            const json = JSON.stringify(lastQueryResult.data, null, 2);
+            downloadFile(json, 'query_result.json', 'application/json');
+            showToast('JSON exported successfully!', 'success');
+        }
+
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // ============================================
+        // Utility Functions
+        // ============================================
+        function clearEditor() {
+            editor.setValue('');
+            editor.focus();
+        }
+
+        function formatSQL() {
+            // Simple SQL formatter (basic implementation)
+            const sql = editor.getValue();
+            const formatted = sql
+                .replace(/\b(SELECT|FROM|WHERE|AND|OR|LIMIT|ORDER|GROUP|BY|HAVING|INSERT|INTO|VALUES)\b/gi, '\n$1')
+                .replace(/\s+/g, ' ')
+                .trim();
+            editor.setValue(formatted);
+            showToast('SQL formatted', 'success');
+        }
+
+        function testConnection() {
+            if (!currentConnection) {
+                showToast('No connection selected', 'error');
+                return;
+            }
+
+            document.getElementById('queryStatus').textContent = '🔌 Testing...';
+            
+            setTimeout(() => {
+                // Simulate connection test
+                const success = Math.random() > 0.1; // 90% success rate
+                
+                if (success) {
+                    document.getElementById('queryStatus').textContent = '✓ Connected';
+                    showToast(`Connected to ${currentConnection.host}:${currentConnection.port}`, 'success');
+                    renderDbNavigator();
+                } else {
+                    document.getElementById('queryStatus').textContent = '✗ Connection Failed';
+                    showToast(`Failed to connect to ${currentConnection.host}:${currentConnection.port}`, 'error');
+                }
+            }, 500 + Math.random() * 500);
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideIn 0.3s ease reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ============================================
+        // Initialize Application
+        // ============================================
+        document.addEventListener('DOMContentLoaded', () => {
+            loadConnections();
+            initEditor();
+            renderDbNavigator();
+            
+            // Auto-connect on load
+            setTimeout(testConnection, 500);
+        });
+    </script>
+</body>
+</html>
